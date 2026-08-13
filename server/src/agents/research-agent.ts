@@ -1,6 +1,6 @@
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import type { ResearchState } from "../graph/workflow.js";
-import { baseModel } from "../models/gemini-model.js";
+import { webSearchModel } from "../models/gemini-model.js";
 
 export const researchAgent = async (
   state: ResearchState,
@@ -12,8 +12,22 @@ QUESTION:
 ${state.query}
 `);
 
-  const response = await baseModel.invoke([
-    new SystemMessage("You are a helpful research assistant."),
+  const response = await webSearchModel.invoke([
+    new SystemMessage(`You are a research agent.
+
+You have access to a web search tool.
+
+Use web_search when:
+- The user asks for current information.
+- The information may have changed recently.
+- You need to verify factual information.
+- The question requires external research.
+
+After receiving search results, analyze them and provide
+a clear and accurate answer.
+
+Do not use web search when you can answer confidently
+without external information.`),
     ...(state.messages || []),
     humanMessage,
   ]);

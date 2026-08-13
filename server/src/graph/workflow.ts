@@ -1,6 +1,9 @@
 import { START, StateGraph, MemorySaver } from "@langchain/langgraph";
 import { researchAgent } from "../agents/research-agent.js";
 import type { BaseMessage } from "@langchain/core/messages";
+import { ToolNode } from "@langchain/langgraph/prebuilt";
+import { tools } from "../tools/index.js";
+import { researchRouter } from "./router.js";
 
 const memorySaver = new MemorySaver();
 
@@ -9,6 +12,8 @@ export interface ResearchState {
   answer: string;
   messages: BaseMessage[];
 }
+
+const toolNode = new ToolNode(tools);
 
 const graph = new StateGraph<ResearchState>({
   channels: {
@@ -19,13 +24,15 @@ const graph = new StateGraph<ResearchState>({
       value: (x, y) => y ?? x,
     },
     messages: {
-      value: (x, y) => y ?? x,
+      value: (x = [], y = []) => [...x, ...y],
     },
   },
 })
   .addNode("research", researchAgent)
-
-  .addEdge(START, "research");
+  .addNode("tools", toolNode)
+  .addEdge(START, "research")
+  .addConditionalEdges("research", researchRouter)
+  .addEdge("tools", "research");
 
 export const researchGraph = graph.compile({
   checkpointer: memorySaver,
